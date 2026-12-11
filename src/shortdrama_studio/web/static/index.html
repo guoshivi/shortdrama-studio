@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShortDrama Studio · 双模式短剧处理器</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171a23;
+    --panel-2: #1e2230;
+    --border: #2b3144;
+    --text: #e8ecf5;
+    --muted: #94a0b8;
+    --accent: #4f8cff;
+    --accent-hover: #3b78eb;
+    --success: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --purple: #a855f7;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .app { max-width: 1320px; margin: 0 auto; padding: 18px 22px 42px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
+    padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, #4f8cff, #a855f7);
+    display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .3px; }
+  .brand .sub { font-size: 12px; color: var(--muted); }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .badge {
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.ok { color: #86efac; border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.12); }
+  .badge.gpu { color: #c4b5fd; border-color: rgba(168,85,247,.45); background: rgba(168,85,247,.14); }
+  .badge.warn { color: #fcd34d; border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.12); }
+
+  .toolbar {
+    margin-top: 16px; padding: 14px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 240px; }
+
+  input[type="text"], input[type="number"], input[type="password"], select, textarea {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 11px; font-size: 13px; outline: none;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 76px; }
+
+  button {
+    cursor: pointer; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600;
+    background: var(--panel-2); color: var(--text);
+    transition: background .15s, border-color .15s, opacity .15s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover { border-color: #46506e; background: #262b3d; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.success { background: #16a34a; border-color: #16a34a; color: #fff; }
+  button.success:hover { background: #15803d; }
+  button.danger { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); color: #fca5a5; }
+  button.danger:hover { background: rgba(239,68,68,.28); }
+  button.sm { padding: 5px 10px; font-size: 12px; }
+
+  .tabs { display: flex; gap: 6px; margin-top: 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .tab {
+    padding: 10px 16px; border: none; border-bottom: 2px solid transparent;
+    border-radius: 8px 8px 0 0; background: transparent; color: var(--muted);
+    font-weight: 600; cursor: pointer;
+  }
+  .tab.active { color: #fff; border-bottom-color: var(--accent); background: rgba(79,140,255,.08); }
+  .tab-pane { display: none; margin-top: 16px; }
+  .tab-pane.active { display: block; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 920px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .card h3 {
+    margin: 0 0 12px; font-size: 15px; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px;
+  }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .check-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 8px; background: var(--panel-2);
+    border: 1px solid var(--border); cursor: pointer; font-size: 13px; user-select: none;
+  }
+  .check-pill input { width: auto; margin: 0; accent-color: var(--accent); }
+
+  .drama-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+  .drama-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 8px; background: var(--bg);
+    border: 1px solid var(--border);
+  }
+  .drama-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .drama-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drama-meta { font-size: 12px; color: var(--muted); }
+
+  .progress-wrap {
+    width: 100%; height: 12px; border-radius: 999px; background: var(--bg);
+    border: 1px solid var(--border); overflow: hidden; margin: 10px 0;
+  }
+  .progress-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #4f8cff, #22c55e);
+    transition: width .25s ease;
+  }
+  .log-box {
+    background: #0a0c11; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; height: 290px; overflow-y: auto;
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px;
+  }
+  .log-line { margin-bottom: 4px; word-break: break-all; }
+  .log-INFO { color: #cbd5e1; }
+  .log-SUCCESS { color: #4ade80; }
+  .log-WARN { color: #fbbf24; }
+  .log-ERROR { color: #f87171; }
+
+  .engine-item {
+    padding: 11px 12px; border-radius: 8px; background: var(--bg);
+    border: 1px solid var(--border); margin-bottom: 8px;
+  }
+  .engine-item.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(79,140,255,.35); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+
+  /* Modal */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: none; align-items: center; justify-content: center; z-index: 99; padding: 16px;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    width: 100%; max-width: 600px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    max-height: 82vh; display: flex; flex-direction: column; gap: 12px;
+  }
+  .dir-list { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .dir-row {
+    padding: 8px 10px; border-radius: 7px; background: var(--bg);
+    border: 1px solid var(--border); cursor: pointer; display: flex; align-items: center; gap: 8px;
+  }
+  .dir-row:hover { border-color: var(--accent); }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 200;
+    background: #1f2937; border: 1px solid var(--border); color: #fff;
+    padding: 10px 16px; border-radius: 9px; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    display: none; max-width: 420px;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">SD</div>
+      <div>
+        <h1>ShortDrama Studio <span style="font-size:12px;color:var(--muted);font-weight:500;">v1.0 · 双模式</span></h1>
+        <div class="sub">Agent-Native CLI + 本地 Web 控制台 · 无卡密 · 自填 API</div>
+      </div>
+    </div>
+    <div class="badges" id="hwBadges">
+      <span class="badge">正在检测环境…</span>
+    </div>
+  </header>
+
+  <!-- Source & Run Bar -->
+  <div class="toolbar">
+    <div class="row">
+      <div class="grow">
+        <input type="text" id="sourceDir" placeholder="选择短剧源目录（每部剧一个子文件夹，或直接包含 剧名-第N集.mp4）" />
+      </div>
+      <button onclick="openDirBrowser('sourceDir')">📂 浏览</button>
+      <button class="primary" onclick="scanSource()">🔍 扫描</button>
+      <button onclick="openInExplorer($('sourceDir').value)">📁 打开源目录</button>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <div class="row">
+        <label class="check-pill"><input type="checkbox" id="chkSkipExisting" onchange="saveParamsDebounced()" /> ⏭ 跳过已有成品</label>
+        <label class="check-pill"><input type="checkbox" id="chkRunQc" onchange="saveParamsDebounced()" /> ✓ 跑完逐集自检</label>
+        <label class="check-pill"><input type="checkbox" id="chkEnableAi" onchange="saveParamsDebounced()" /> ✦ 启用 AI 焕新</label>
+      </div>
+      <div class="row">
+        <button class="success" id="btnStart" onclick="startBatch()">▶ 开始处理</button>
+        <button class="danger" id="btnStop" onclick="stopBatch()" disabled>■ 停止</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('overview', this)">📊 总览与监控</button>
+    <button class="tab" onclick="switchTab('video', this)">🎬 视频规格与切分</button>
+    <button class="tab" onclick="switchTab('diff', this)">🎛 差异化去重</button>
+    <button class="tab" onclick="switchTab('ai', this)">✦ AI 焕新与自填 API</button>
+  </div>
+
+  <!-- Tab 1: Overview & Monitor -->
+  <div id="tab-overview" class="tab-pane active">
+    <div class="grid-2">
+      <div class="card">
+        <h3>
+          <span>待处理剧集 (<span id="dramaCount">0</span>)</span>
+          <span class="row">
+            <button class="sm" onclick="selectAllDramas(true)">全选</button>
+            <button class="sm" onclick="selectAllDramas(false)">全不选</button>
+          </span>
+        </h3>
+        <div class="drama-list" id="dramaList">
+          <div class="hint">请先输入或浏览源目录，点击「扫描」。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>运行监控</span>
+          <span class="badge" id="jobStageBadge">空闲</span>
+        </h3>
+        <div class="row" style="justify-content:space-between;font-size:13px;">
+          <span id="jobCurrentText">等待启动任务</span>
+          <span id="jobProgressText">0%</span>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar" id="jobProgressBar"></div></div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;" id="qcCard">
+      <h3>
+        <span>成品结果与逐集自检 (QC)</span>
+        <span class="row">
+          <input type="text" id="qcCustomDir" placeholder="也可输入任意成品目录手动复检" style="width:280px;padding:5px 9px;" />
+          <button class="sm" onclick="runManualQC()">✓ 重新校验</button>
+        </span>
+      </h3>
+      <div id="qcResultsArea" class="hint">任务完成或手动校验后，此处展示每集的时长、分辨率、码率达标情况。</div>
+    </div>
+  </div>
+
+  <!-- Tab 2: Video Specs & Segmentation -->
+  <div id="tab-video" class="tab-pane">
+    <div class="grid-2">
+      <div class="card">
+        <h3>基础画质与编码</h3>
+        <div class="field">
+          <label>快捷预设方案</label>
+          <div class="row">
+            <select id="selPreset" class="grow"></select>
+            <button onclick="applySelectedPreset()">应用预设</button>
+          </div>
+          <div class="hint">选预设一次性填好画质与切分参数，之后仍可随时微调。</div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>输出分辨率</label>
+            <select id="pResolution" onchange="saveParamsDebounced()">
+              <option value="1080x1920">1080x1920 (推荐)</option>
+              <option value="720x1280">720x1280 (平台底线)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>输出帧率</label>
+            <select id="pFps" onchange="saveParamsDebounced()">
+              <option value="source">跟源片</option>
+              <option value="25">强制 25 fps</option>
+              <option value="30">强制 30 fps</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>编码器（支持 RTX GPU 加速）</label>
+            <select id="pEncoder" onchange="saveParamsDebounced()">
+              <option value="auto">自动（优先 NVENC GPU）</option>
+              <option value="h264_nvenc">强制 h264_nvenc (GPU)</option>
+              <option value="libx264">强制 libx264 (CPU)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>编码速度</label>
+            <select id="pEncodePreset" onchange="saveParamsDebounced()">
+              <option value="ultrafast">ultrafast (极速)</option>
+              <option value="veryfast">veryfast (均衡推荐)</option>
+              <option value="medium">medium (高画质)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>视频码率 (Mbps)</label>
+            <input type="number" step="0.1" id="pVideoBitrate" onchange="saveParamsDebounced()" />
+            <div class="hint">建议 ≥6.3 Mbps 满足平台高画质指标</div>
+          </div>
+          <div class="field">
+            <label>码率缓冲 bufsize (Mbps)</label>
+            <input type="number" step="0.5" id="pBufsize" onchange="saveParamsDebounced()" />
+            <div class="hint">通常为视频码率的 2 倍</div>
+          </div>
+          <div class="field">
+            <label>音频码率 (kbps)</label>
+            <select id="pAudioBitrate" onchange="saveParamsDebounced()">
+              <option value="96">96 kbps</option>
+              <option value="128">128 kbps (标准)</option>
+              <option value="192">192 kbps (高音质)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>成品输出根目录（留空=源目录下 _成品输出）</label>
+            <div class="row">
+              <input type="text" id="pOutputRoot" class="grow" placeholder="留空自动输出到 _成品输出" onchange="saveParamsDebounced()" />
+              <button class="sm" onclick="openDirBrowser('pOutputRoot')">浏览</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>去头去尾与自动分集</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label>去头时长 (秒)</label>
+            <input type="number" step="0.5" id="pTrimHead" onchange="saveParamsDebounced()" />
+          </div>
+          <div class="field">
+            <label>去尾时长 (秒)</label>
+            <input type="number" step="0.5" id="pTrimTail" onchange="saveParamsDebounced()" />
+          </div>
+          <div class="field">
+            <label>成品最短时长 (秒)</label>
+            <input type="number" step="1" id="pMinSec" onchange="saveParamsDebounced()" />
+            <div class="hint">尾段不足此时长将自动并入前一集或重平衡</div>
+          </div>
+          <div class="field">
+            <label>成品最长时长 (秒)</label>
+            <input type="number" step="1" id="pMaxSec" onchange="saveParamsDebounced()" />
+          </div>
+          <div class="field">
+            <label>目标参考时长 (秒)</label>
+            <input type="number" step="1" id="pTargetSec" onchange="saveParamsDebounced()" />
+          </div>
+          <div class="field">
+            <label>切口方式</label>
+            <select id="pCutMode" onchange="saveParamsDebounced()">
+              <option value="silence">吸附静音（避免切碎对白）</option>
+              <option value="time">纯时间点切分</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>静音检测阈值 (dB)</label>
+            <input type="number" step="1" id="pSilenceDb" onchange="saveParamsDebounced()" />
+            <div class="hint">默认 -32dB；带背景音乐可调至 -26dB</div>
+          </div>
+          <div class="field">
+            <label>最短静音持续 (秒)</label>
+            <input type="number" step="0.05" id="pSilenceMin" onchange="saveParamsDebounced()" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 3: Differentiation -->
+  <div id="tab-diff" class="tab-pane">
+    <div class="grid-2">
+      <div class="card">
+        <h3>画面裁切与剧名水印</h3>
+        <div class="field">
+          <label>裁切方向（勾哪边裁哪边，裁完等比放大回目标分辨率不变形）</label>
+          <div class="row">
+            <label class="check-pill"><input type="checkbox" id="cTop" onchange="saveParamsDebounced()" /> 上边</label>
+            <label class="check-pill"><input type="checkbox" id="cBottom" onchange="saveParamsDebounced()" /> 下边</label>
+            <label class="check-pill"><input type="checkbox" id="cLeft" onchange="saveParamsDebounced()" /> 左边</label>
+            <label class="check-pill"><input type="checkbox" id="cRight" onchange="saveParamsDebounced()" /> 右边</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>单边裁切比例 (%)</label>
+          <input type="number" step="0.5" min="0" max="15" id="cRatio" onchange="saveParamsDebounced()" />
+        </div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+        <div class="field">
+          <label class="check-pill" style="width:fit-content;"><input type="checkbox" id="wmEnabled" onchange="saveParamsDebounced()" /> 启用右上角剧名水印（裁切后叠加）</label>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>水印字号</label>
+            <input type="number" id="wmSize" onchange="saveParamsDebounced()" />
+          </div>
+          <div class="field">
+            <label>文字透明度 (0.05~1.0)</label>
+            <input type="number" step="0.05" min="0.05" max="1" id="wmAlpha" onchange="saveParamsDebounced()" />
+          </div>
+          <div class="field">
+            <label>描边宽度 (px)</label>
+            <input type="number" min="0" max="10" id="wmStrokeW" onchange="saveParamsDebounced()" />
+          </div>
+          <div class="field">
+            <label>描边浓度 (0~1.0)</label>
+            <input type="number" step="0.05" min="0" max="1" id="wmStrokeA" onchange="saveParamsDebounced()" />
+          </div>
+        </div>
+        <div class="field">
+          <label>自定义水印文字（留空则自动使用当前剧名/焕新剧名）</label>
+          <input type="text" id="wmCustom" placeholder="留空自动识别剧名" onchange="saveParamsDebounced()" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>BGM 混音与原声音高微调</h3>
+        <div class="field">
+          <label class="check-pill" style="width:fit-content;"><input type="checkbox" id="bgmEnabled" onchange="saveParamsDebounced()" /> 启用随机 BGM 叠加（每部剧随机取一首）</label>
+        </div>
+        <div class="field">
+          <label>BGM 目录（支持 mp3 / m4a / wav / flac / ogg）</label>
+          <div class="row">
+            <input type="text" id="bgmDir" class="grow" placeholder="选择 BGM 音频文件夹" onchange="saveParamsDebounced(); refreshBgmList();" />
+            <button class="sm" onclick="openDirBrowser('bgmDir')">浏览</button>
+            <button class="sm" onclick="auditionRandomBgm()">▶ 随机试听</button>
+          </div>
+          <div class="hint" id="bgmCountHint">当前未选择 BGM 目录</div>
+        </div>
+        <div class="field">
+          <label>BGM 音量：<span id="bgmVolLabel">0.22</span>（建议 0.2~0.3 垫底，0.4 起盖对白）</label>
+          <input type="range" min="0" max="1" step="0.02" id="bgmVol" oninput="onBgmVolInput(this.value)" onchange="saveParamsDebounced()" />
+        </div>
+        <audio id="bgmPlayer" controls style="width:100%;height:34px;margin-bottom:14px;display:none;"></audio>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+        <div class="field">
+          <label>原声音高微调（rubberband 变调不变速，不影响口型与时长）</label>
+          <select id="pPitch" onchange="saveParamsDebounced()">
+            <option value="0">不变 (0%)</option>
+            <option value="3">+3%（自然微调推荐）</option>
+            <option value="4">+4%</option>
+            <option value="5">+5%</option>
+            <option value="6">+6%</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 4: AI Renewal & Self-Configured APIs -->
+  <div id="tab-ai" class="tab-pane">
+    <div class="grid-2">
+      <div class="card">
+        <h3>
+          <span>自填 API 引擎列表（文字模型 & 出图接口）</span>
+          <button class="sm primary" onclick="resetEngineForm()">+ 新增引擎</button>
+        </h3>
+        <div class="hint" style="margin-bottom:10px;">
+          所有 API Key 仅保存在本机 <code>config/engines.json</code>，支持任何 OpenAI 兼容中转站或官方接口（DeepSeek、豆包/火山、硅基流动、通义、OpenAI、OneAPI、本地 Ollama/ComfyUI 代理等）。
+        </div>
+        <div style="font-size:12px;color:var(--accent);font-weight:700;margin:8px 0 6px;">📝 文字模型引擎（起新剧名 + 简介 + 海报提示词）</div>
+        <div id="textEngineList"></div>
+        <div style="font-size:12px;color:var(--purple);font-weight:700;margin:12px 0 6px;">🎨 出图引擎（生成竖屏海报底图）</div>
+        <div id="imageEngineList"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="engineFormTitle">添加 / 编辑 API 引擎</h3>
+        <input type="hidden" id="engId" />
+        <div class="grid-2">
+          <div class="field">
+            <label>引擎名称</label>
+            <input type="text" id="engName" placeholder="例如：DeepSeek-V3 / 硅基Flux" />
+          </div>
+          <div class="field">
+            <label>引擎用途</label>
+            <select id="engKind" onchange="syncProviderTypeDefault()">
+              <option value="text">文字模型 (text)</option>
+              <option value="image">出图引擎 (image)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>协议类型</label>
+            <select id="engProviderType">
+              <option value="openai-chat">OpenAI Chat (/chat/completions)</option>
+              <option value="openai-images">OpenAI Images (/images/generations)</option>
+              <option value="openai-chat-image">Chat 出图模式 (Gemini/中转站)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>出图尺寸（仅出图引擎）</label>
+            <input type="text" id="engImgSize" value="1024x1536" placeholder="1024x1536 / 768x1024" />
+          </div>
+        </div>
+        <div class="field">
+          <label>接口地址 Base URL</label>
+          <input type="text" id="engBaseUrl" placeholder="例如：https://api.deepseek.com/v1 或 https://api.siliconflow.cn/v1" />
+        </div>
+        <div class="field">
+          <label>模型名称 (Model)</label>
+          <input type="text" id="engModel" placeholder="例如：deepseek-chat / black-forest-labs/FLUX.1-schnell" />
+        </div>
+        <div class="field">
+          <label>API Key（编辑已有引擎时留空则保持原 Key 不变）</label>
+          <input type="password" id="engApiKey" placeholder="sk-..." />
+        </div>
+        <div class="row">
+          <label class="check-pill"><input type="checkbox" id="engSetActive" checked /> 保存后立即设为当前</label>
+          <button class="primary" onclick="saveEngine()">💾 保存引擎</button>
+          <button onclick="resetEngineForm()">清空</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:16px;">
+      <div class="card">
+        <h3>
+          <span>提示词自定义</span>
+          <span class="row">
+            <button class="sm" onclick="resetPrompts()">恢复默认</button>
+            <button class="sm primary" onclick="savePrompts()">保存提示词</button>
+          </span>
+        </h3>
+        <div class="field">
+          <label>剧名与简介 · System Prompt</label>
+          <textarea id="prTitleSys"></textarea>
+        </div>
+        <div class="field">
+          <label>剧名与简介 · User Prompt（变量：{original_name} {episode_count} {forbidden_words}）</label>
+          <textarea id="prTitleUser"></textarea>
+        </div>
+        <div class="field">
+          <label>海报提示词 · System Prompt</label>
+          <textarea id="prPosterSys"></textarea>
+        </div>
+        <div class="field">
+          <label>海报提示词 · User Prompt（变量：{new_title} {synopsis}）</label>
+          <textarea id="prPosterUser"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>违禁词过滤表</span>
+          <button class="sm primary" onclick="saveForbiddenWords()">保存词表</button>
+        </h3>
+        <div class="hint" style="margin-bottom:8px;">每行一个词，AI 生成新剧名和简介时会自动规避并二次过滤。</div>
+        <textarea id="forbiddenText" style="min-height:220px;"></textarea>
+        <div id="posterPreviewBox" style="margin-top:14px;display:none;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">最新焕新海报预览：</div>
+          <img id="posterPreviewImg" style="max-height:260px;border-radius:8px;border:1px solid var(--border);" />
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Directory Browser Modal -->
+<div class="modal-mask" id="dirModal">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;">
+      <h3 style="margin:0;">选择目录</h3>
+      <button class="sm" onclick="closeDirModal()">✕</button>
+    </div>
+    <div class="row">
+      <button class="sm" onclick="browseDir(dirParent)">↑ 上一级</button>
+      <input type="text" id="dirCurInput" class="grow" />
+      <button class="sm" onclick="browseDir($('dirCurInput').value)">跳转</button>
+    </div>
+    <div class="dir-list" id="dirList"></div>
+    <div class="row" style="justify-content:flex-end;">
+      <button onclick="closeDirModal()">取消</button>
+      <button class="primary" onclick="confirmDirSelection()">✓ 用这个目录</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let stateConfig = null;
+let scannedDramas = [];
+let bgmFiles = [];
+let pollTimer = null;
+let saveTimer = null;
+let dirTargetInputId = null;
+let dirCurrent = "";
+let dirParent = "";
+
+function toast(msg, ms = 3200) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), ms);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  $("tab-" + name).classList.add("active");
+}
+
+async function init() {
+  try {
+    const [doc, cfg] = await Promise.all([api("/api/doctor"), api("/api/config")]);
+    renderHardwareBadges(doc);
+    stateConfig = cfg;
+    populatePresets(cfg.presets, cfg.params.preset_name);
+    populateParams(cfg.params);
+    renderEngines(cfg.engines);
+    populatePrompts(cfg.prompts);
+    $("forbiddenText").value = (cfg.forbidden_words || []).join("\n");
+    if (cfg.app_state && cfg.app_state.last_source_dir) {
+      $("sourceDir").value = cfg.app_state.last_source_dir;
+    }
+    if (cfg.params.bgm && cfg.params.bgm.directory) {
+      refreshBgmList();
+    }
+    pollJobState();
+  } catch (e) {
+    toast("初始化失败：" + e.message, 5000);
+  }
+}
+
+function renderHardwareBadges(doc) {
+  const box = $("hwBadges");
+  if (!doc.ok) {
+    box.innerHTML = `<span class="badge warn">FFmpeg 未就绪: ${doc.error}</span>`;
+    return;
+  }
+  const f = doc.ffmpeg;
+  box.innerHTML = `
+    <span class="badge ok">✓ FFmpeg 就绪</span>
+    <span class="badge ${f.nvenc_usable ? 'gpu' : ''}">${f.nvenc_usable ? '⚡ RTX NVENC GPU 加速可用' : 'CPU libx264 编码'}</span>
+    <span class="badge ${f.has_rubberband ? 'ok' : ''}">${f.has_rubberband ? '✓ Rubberband 变调' : '标准变调'}</span>
+    <span class="badge ok">✓ 免卡密开源自用</span>
+  `;
+}
+
+function populatePresets(presets, activeName) {
+  const sel = $("selPreset");
+  sel.innerHTML = Object.keys(presets).map(name =>
+    `<option value="${name}" ${name === activeName ? 'selected' : ''}>${name}</option>`
+  ).join("");
+}
+
+function populateParams(p) {
+  $("chkSkipExisting").checked = !!p.skip_existing;
+  $("chkRunQc").checked = !!p.run_qc;
+  $("chkEnableAi").checked = !!p.enable_ai_renewal;
+
+  $("pResolution").value = p.resolution;
+  $("pFps").value = p.fps;
+  $("pEncoder").value = p.encoder;
+  $("pEncodePreset").value = p.encode_preset;
+  $("pVideoBitrate").value = p.video_bitrate_mbps;
+  $("pBufsize").value = p.bitrate_bufsize_mbps;
+  $("pAudioBitrate").value = String(p.audio_bitrate_kbps);
+  $("pOutputRoot").value = p.output_root || "";
+
+  $("pTrimHead").value = p.trim_head_sec;
+  $("pTrimTail").value = p.trim_tail_sec;
+  $("pMinSec").value = p.min_episode_sec;
+  $("pMaxSec").value = p.max_episode_sec;
+  $("pTargetSec").value = p.target_episode_sec;
+  $("pCutMode").value = p.cut_mode;
+  $("pSilenceDb").value = p.silence_noise_db;
+  $("pSilenceMin").value = p.silence_min_duration;
+
+  $("cTop").checked = !!p.crop.top;
+  $("cBottom").checked = !!p.crop.bottom;
+  $("cLeft").checked = !!p.crop.left;
+  $("cRight").checked = !!p.crop.right;
+  $("cRatio").value = p.crop.ratio_percent;
+
+  $("wmEnabled").checked = !!p.watermark.enabled;
+  $("wmSize").value = p.watermark.font_size;
+  $("wmAlpha").value = p.watermark.alpha;
+  $("wmStrokeW").value = p.watermark.stroke_width;
+  $("wmStrokeA").value = p.watermark.stroke_alpha;
+  $("wmCustom").value = p.watermark.custom_text || "";
+
+  $("bgmEnabled").checked = !!p.bgm.enabled;
+  $("bgmDir").value = p.bgm.directory || "";
+  $("bgmVol").value = p.bgm.volume;
+  $("bgmVolLabel").textContent = Number(p.bgm.volume).toFixed(2);
+  $("pPitch").value = String(p.pitch_shift_percent);
+}
+
+function collectParams() {
+  return {
+    preset_name: $("selPreset").value || "平台标准(1080P)",
+    resolution: $("pResolution").value,
+    fps: $("pFps").value,
+    encoder: $("pEncoder").value,
+    encode_preset: $("pEncodePreset").value,
+    video_bitrate_mbps: parseFloat($("pVideoBitrate").value) || 6.5,
+    bitrate_bufsize_mbps: parseFloat($("pBufsize").value) || 13.0,
+    audio_bitrate_kbps: parseInt($("pAudioBitrate").value, 10) || 128,
+    trim_head_sec: parseFloat($("pTrimHead").value) || 0,
+    trim_tail_sec: parseFloat($("pTrimTail").value) || 0,
+    min_episode_sec: parseFloat($("pMinSec").value) || 45,
+    max_episode_sec: parseFloat($("pMaxSec").value) || 91,
+    target_episode_sec: parseFloat($("pTargetSec").value) || 72,
+    cut_mode: $("pCutMode").value,
+    silence_noise_db: parseFloat($("pSilenceDb").value) || -32,
+    silence_min_duration: parseFloat($("pSilenceMin").value) || 0.35,
+    crop: {
+      top: $("cTop").checked,
+      bottom: $("cBottom").checked,
+      left: $("cLeft").checked,
+      right: $("cRight").checked,
+      ratio_percent: parseFloat($("cRatio").value) || 0,
+    },
+    watermark: {
+      enabled: $("wmEnabled").checked,
+      font_size: parseInt($("wmSize").value, 10) || 38,
+      alpha: parseFloat($("wmAlpha").value) || 0.55,
+      stroke_width: parseInt($("wmStrokeW").value, 10) || 2,
+      stroke_alpha: parseFloat($("wmStrokeA").value) || 0.5,
+      margin_x: 36,
+      margin_y: 44,
+      custom_text: $("wmCustom").value.trim(),
+    },
+    bgm: {
+      enabled: $("bgmEnabled").checked,
+      directory: $("bgmDir").value.trim(),
+      volume: parseFloat($("bgmVol").value) || 0.22,
+    },
+    pitch_shift_percent: parseInt($("pPitch").value, 10) || 0,
+    skip_existing: $("chkSkipExisting").checked,
+    run_qc: $("chkRunQc").checked,
+    enable_ai_renewal: $("chkEnableAi").checked,
+    output_root: $("pOutputRoot").value.trim(),
+  };
+}
+
+function saveParamsDebounced() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await api("/api/params", { method: "POST", body: JSON.stringify(collectParams()) });
+    } catch (e) {
+      toast("保存参数失败：" + e.message);
+    }
+  }, 300);
+}
+
+async function applySelectedPreset() {
+  try {
+    const res = await api("/api/preset", {
+      method: "POST",
+      body: JSON.stringify({ preset_name: $("selPreset").value }),
+    });
+    populateParams(res.params);
+    toast("已应用预设：" + res.params.preset_name);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+// ---------- Scan & Dramas ----------
+async function scanSource() {
+  const dir = $("sourceDir").value.trim();
+  if (!dir) return toast("请先填写或浏览源目录");
+  try {
+    const res = await api("/api/scan", {
+      method: "POST",
+      body: JSON.stringify({ source_dir: dir, output_root: $("pOutputRoot").value.trim() }),
+    });
+    scannedDramas = res.dramas || [];
+    renderDramaList();
+    toast(`扫描完成：发现 ${scannedDramas.length} 部剧`);
+  } catch (e) {
+    toast("扫描失败：" + e.message);
+  }
+}
+
+function renderDramaList() {
+  $("dramaCount").textContent = scannedDramas.length;
+  const box = $("dramaList");
+  if (!scannedDramas.length) {
+    box.innerHTML = `<div class="hint">该目录下未发现支持的视频文件（.mp4/.mov/.mkv 等）。</div>`;
+    return;
+  }
+  box.innerHTML = scannedDramas.map((d, idx) => {
+    const renewTag = d.existing_renewal
+      ? `<span class="badge gpu">已焕新: ${d.existing_renewal.new_title}</span>` : "";
+    const outTag = d.has_existing_output
+      ? `<span class="badge ok">已有成品</span>` : `<span class="badge">待处理</span>`;
+    return `
+      <div class="drama-item">
+        <div class="drama-left">
+          <input type="checkbox" class="drama-chk" data-name="${escapeAttr(d.drama_name)}" checked style="width:auto;" />
+          <div style="min-width:0;">
+            <div class="drama-title">${escapeHtml(d.drama_name)}</div>
+            <div class="drama-meta">${d.episode_count} 集 · ${d.total_size_mb} MB</div>
+          </div>
+        </div>
+        <div class="row" style="gap:6px;">
+          ${renewTag}${outTag}
+          <button class="sm" onclick="standaloneRenew(${idx})">✦ 焕新</button>
+          ${d.existing_output_dir ? `<button class="sm" onclick="runDramaQC('${escapeJs(d.existing_output_dir)}','${escapeJs(d.drama_name)}')">✓ 质检</button>` : ""}
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function selectAllDramas(checked) {
+  document.querySelectorAll(".drama-chk").forEach(el => el.checked = checked);
+}
+
+function getSelectedDramaNames() {
+  return Array.from(document.querySelectorAll(".drama-chk"))
+    .filter(el => el.checked)
+    .map(el => el.getAttribute("data-name"));
+}
+
+// ---------- Batch Run & Polling ----------
+async function startBatch() {
+  const dir = $("sourceDir").value.trim();
+  if (!dir) return toast("请先选择源目录并扫描");
+  const selected = getSelectedDramaNames();
+  try {
+    await api("/api/start", {
+      method: "POST",
+      body: JSON.stringify({
+        source_dir: dir,
+        selected_dramas: selected,
+        params: collectParams(),
+        force_rerenew: false,
+      }),
+    });
+    toast("批处理已启动");
+    pollJobState();
+  } catch (e) {
+    toast("启动失败：" + e.message, 4500);
+  }
+}
+
+async function stopBatch() {
+  try {
+    await api("/api/stop", { method: "POST" });
+    toast("正在停止任务…");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function pollJobState() {
+  clearTimeout(pollTimer);
+  try {
+    const res = await api("/api/state");
+    renderJobState(res.state);
+    if (res.state.running) {
+      pollTimer = setTimeout(pollJobState, 1000);
+    }
+  } catch (_) {}
+}
+
+function renderJobState(st) {
+  $("btnStart").disabled = st.running;
+  $("btnStop").disabled = !st.running;
+  const stageMap = {
+    idle: "空闲", starting: "启动中", ai_renewal: "AI 焕新中",
+    rendering: "视频编码中", qc: "逐集自检中",
+    completed: "已完成", stopped: "已停止", error: "出错",
+  };
+  $("jobStageBadge").textContent = stageMap[st.current_stage] || st.current_stage;
+  $("jobStageBadge").className = "badge " + (st.current_stage === "completed" ? "ok" : st.current_stage === "error" ? "warn" : "");
+
+  const cur = st.running
+    ? `剧集 ${st.dramas_done + 1}/${st.dramas_total}: ${st.current_drama} ${st.current_episode ? '· ' + st.current_episode : ''}`
+    : (st.last_error ? `错误：${st.last_error}` : (st.finished_at ? `上次完成：${st.finished_at}` : "等待启动任务"));
+  $("jobCurrentText").textContent = cur;
+  $("jobProgressText").textContent = `${st.progress_percent}% (${st.episodes_done}/${st.episodes_total})`;
+  $("jobProgressBar").style.width = `${st.progress_percent}%`;
+
+  const lb = $("logBox");
+  lb.innerHTML = (st.logs || []).map(l =>
+    `<div class="log-line log-${l.level}">[${l.timestamp}] [${l.level}] ${escapeHtml(l.message)}</div>`
+  ).join("");
+  lb.scrollTop = lb.scrollHeight;
+
+  if (st.results && st.results.length) {
+    renderBatchResults(st.results);
+  }
+}
+
+function renderBatchResults(results) {
+  const area = $("qcResultsArea");
+  area.innerHTML = results.map(r => {
+    const qc = r.qc;
+    const rows = qc && qc.episodes ? qc.episodes.map(ep => `
+      <tr>
+        <td>${escapeHtml(ep.filename)}</td>
+        <td>${ep.duration_sec}s</td>
+        <td>${ep.width}x${ep.height}</td>
+        <td>${ep.video_bitrate_mbps} Mbps</td>
+        <td>${ep.audio_bitrate_kbps} kbps</td>
+        <td style="color:${ep.passed ? '#4ade80' : '#f87171'};font-weight:600;">
+          ${ep.passed ? '✓ 通过' : '✕ ' + escapeHtml(ep.issues.join('；'))}
+        </td>
+      </tr>`).join("") : "";
+    return `
+      <div style="margin-bottom:14px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+          <strong>${escapeHtml(r.drama_name)} → ${escapeHtml(r.effective_title)} (${r.output_episodes} 集${r.skipped ? ' · 已跳过' : ''})</strong>
+          <button class="sm" onclick="openInExplorer('${escapeJs(r.output_dir)}')">📁 打开成品目录</button>
+        </div>
+        ${rows ? `<table><thead><tr><th>文件名</th><th>时长</th><th>分辨率</th><th>视频码率</th><th>音频码率</th><th>质检结果</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="hint">未执行逐集自检</div>`}
+      </div>`;
+  }).join("");
+}
+
+async function runDramaQC(dir, name = "") {
+  try {
+    const res = await api("/api/qc", { method: "POST", body: JSON.stringify({ output_dir: dir, drama_name: name }) });
+    renderBatchResults([{
+      drama_name: res.report.drama_name,
+      effective_title: res.report.drama_name,
+      output_dir: res.report.output_dir,
+      output_episodes: res.report.total_episodes,
+      skipped: false,
+      qc: res.report,
+    }]);
+    toast(`质检完成：${res.report.passed_count}/${res.report.total_episodes} 集达标`);
+  } catch (e) {
+    toast("质检失败：" + e.message);
+  }
+}
+
+function runManualQC() {
+  const dir = $("qcCustomDir").value.trim();
+  if (!dir) return toast("请输入成品目录路径");
+  runDramaQC(dir);
+}
+
+// ---------- BGM ----------
+async function refreshBgmList() {
+  const dir = $("bgmDir").value.trim();
+  if (!dir) { bgmFiles = []; $("bgmCountHint").textContent = "当前未选择 BGM 目录"; return; }
+  try {
+    const res = await api("/api/bgm/list?directory=" + encodeURIComponent(dir));
+    bgmFiles = res.files || [];
+    $("bgmCountHint").textContent = `已找到 ${bgmFiles.length} 首 BGM 音频`;
+  } catch (_) {}
+}
+
+function onBgmVolInput(val) {
+  $("bgmVolLabel").textContent = Number(val).toFixed(2);
+  $("bgmPlayer").volume = parseFloat(val);
+}
+
+async function auditionRandomBgm() {
+  await refreshBgmList();
+  if (!bgmFiles.length) return toast("BGM 目录为空或无支持格式的音频");
+  const pick = bgmFiles[Math.floor(Math.random() * bgmFiles.length)];
+  const player = $("bgmPlayer");
+  player.style.display = "block";
+  player.src = "/api/bgm/stream?path=" + encodeURIComponent(pick.path);
+  player.volume = parseFloat($("bgmVol").value) || 0.22;
+  player.play().catch(() => {});
+  toast("正在试听：" + pick.name);
+}
+
+// ---------- Self-Configured AI Engines ----------
+function renderEngines(engData) {
+  const textList = $("textEngineList");
+  const imgList = $("imageEngineList");
+  const all = engData.engines || [];
+  const textItems = all.filter(e => e.kind === "text");
+  const imgItems = all.filter(e => e.kind === "image");
+
+  const renderGroup = (items, activeId) => {
+    if (!items.length) return `<div class="hint" style="margin-bottom:8px;">尚未添加引擎，请在右侧填写自备 API。</div>`;
+    return items.map(e => {
+      const isAct = e.id === activeId;
+      return `
+        <div class="engine-item ${isAct ? 'active' : ''}">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${escapeHtml(e.name)} ${isAct ? '<span class="badge ok">当前使用</span>' : ''}</strong>
+            <span class="badge">${e.provider_type}</span>
+          </div>
+          <div class="hint" style="margin:4px 0 8px;">
+            模型: <code>${escapeHtml(e.model)}</code> · 地址: <code>${escapeHtml(e.base_url)}</code> · Key: ${e.api_key_masked || '未填'}
+          </div>
+          <div class="row">
+            <button class="sm" onclick="testEngine('${e.id}')">⚡ 测试连接</button>
+            ${!isAct ? `<button class="sm primary" onclick="activateEngine('${e.id}')">✓ 设为当前</button>` : ''}
+            <button class="sm" onclick='editEngine(${JSON.stringify(e).replace(/'/g, "&#39;")})'>编辑</button>
+            <button class="sm danger" onclick="deleteEngine('${e.id}')">删除</button>
+          </div>
+        </div>`;
+    }).join("");
+  };
+
+  textList.innerHTML = renderGroup(textItems, engData.active_text_id);
+  imgList.innerHTML = renderGroup(imgItems, engData.active_image_id);
+}
+
+function syncProviderTypeDefault() {
+  const kind = $("engKind").value;
+  $("engProviderType").value = kind === "text" ? "openai-chat" : "openai-images";
+}
+
+function resetEngineForm() {
+  $("engId").value = "";
+  $("engName").value = "";
+  $("engKind").value = "text";
+  $("engProviderType").value = "openai-chat";
+  $("engBaseUrl").value = "";
+  $("engModel").value = "";
+  $("engApiKey").value = "";
+  $("engImgSize").value = "1024x1536";
+  $("engSetActive").checked = true;
+  $("engineFormTitle").textContent = "添加 / 编辑 API 引擎";
+}
+
+function editEngine(e) {
+  $("engId").value = e.id;
+  $("engName").value = e.name;
+  $("engKind").value = e.kind;
+  $("engProviderType").value = e.provider_type;
+  $("engBaseUrl").value = e.base_url;
+  $("engModel").value = e.model;
+  $("engApiKey").value = "";
+  $("engImgSize").value = e.image_size || "1024x1536";
+  $("engineFormTitle").textContent = "编辑引擎：" + e.name;
+}
+
+async function saveEngine() {
+  const payload = {
+    id: $("engId").value || null,
+    name: $("engName").value.trim(),
+    kind: $("engKind").value,
+    provider_type: $("engProviderType").value,
+    base_url: $("engBaseUrl").value.trim(),
+    model: $("engModel").value.trim(),
+    api_key: $("engApiKey").value.trim(),
+    image_size: $("engImgSize").value.trim() || "1024x1536",
+    set_active: $("engSetActive").checked,
+  };
+  if (!payload.name || !payload.base_url || !payload.model) {
+    return toast("请填写名称、接口地址和模型名");
+  }
+  try {
+    const res = await api("/api/engines/save", { method: "POST", body: JSON.stringify(payload) });
+    renderEngines(res);
+    resetEngineForm();
+    toast("引擎配置已保存到本机");
+  } catch (e) {
+    toast("保存失败：" + e.message);
+  }
+}
+
+async function activateEngine(id) {
+  try {
+    const res = await api("/api/engines/activate", { method: "POST", body: JSON.stringify({ engine_id: id }) });
+    renderEngines(res);
+    toast("已切换当前激活引擎");
+  } catch (e) { toast(e.message); }
+}
+
+async function testEngine(id) {
+  toast("正在测试接口连接…", 15000);
+  try {
+    const res = await api("/api/engines/test", { method: "POST", body: JSON.stringify({ engine_id: id }) });
+    toast((res.ok ? "✓ " : "✕ ") + res.message + ` (${res.latency_ms}ms)`, 5000);
+  } catch (e) { toast("测试失败：" + e.message, 5000); }
+}
+
+async function deleteEngine(id) {
+  if (!confirm("确定删除这个引擎配置？")) return;
+  try {
+    const res = await api("/api/engines/" + encodeURIComponent(id), { method: "DELETE" });
+    renderEngines(res);
+    toast("已删除引擎");
+  } catch (e) { toast(e.message); }
+}
+
+async function standaloneRenew(idx) {
+  const d = scannedDramas[idx];
+  if (!d) return;
+  if (!confirm(`确定为「${d.drama_name}」执行 AI 焕新（生成新剧名、新简介与新海报）？`)) return;
+  toast(`正在为「${d.drama_name}」调用 AI 焕新，请稍候…`, 60000);
+  try {
+    const res = await api("/api/renew", {
+      method: "POST",
+      body: JSON.stringify({ drama_dir: d.source_dir, drama_name: d.drama_name, episode_count: d.episode_count }),
+    });
+    const r = res.result;
+    toast(`焕新完成：${r.original_name} → ${r.new_title}`, 5000);
+    if (r.poster_path) {
+      $("posterPreviewBox").style.display = "block";
+      $("posterPreviewImg").src = "/api/file?path=" + encodeURIComponent(r.poster_path) + "&t=" + Date.now();
+    }
+    scanSource();
+  } catch (e) {
+    toast("焕新失败：" + e.message, 6000);
+  }
+}
+
+// ---------- Prompts & Forbidden ----------
+function populatePrompts(pr) {
+  $("prTitleSys").value = pr.title_synopsis_system || "";
+  $("prTitleUser").value = pr.title_synopsis_user || "";
+  $("prPosterSys").value = pr.poster_prompt_system || "";
+  $("prPosterUser").value = pr.poster_prompt_user || "";
+}
+
+async function savePrompts() {
+  try {
+    await api("/api/prompts", {
+      method: "POST",
+      body: JSON.stringify({
+        title_synopsis_system: $("prTitleSys").value,
+        title_synopsis_user: $("prTitleUser").value,
+        poster_prompt_system: $("prPosterSys").value,
+        poster_prompt_user: $("prPosterUser").value,
+      }),
+    });
+    toast("提示词已保存");
+  } catch (e) { toast(e.message); }
+}
+
+async function resetPrompts() {
+  try {
+    const res = await api("/api/prompts/reset", { method: "POST" });
+    populatePrompts(res.prompts);
+    toast("已恢复默认提示词");
+  } catch (e) { toast(e.message); }
+}
+
+async function saveForbiddenWords() {
+  const words = $("forbiddenText").value.split(/[\r\n,，]+/).map(s => s.trim()).filter(Boolean);
+  try {
+    await api("/api/forbidden", { method: "POST", body: JSON.stringify({ words }) });
+    toast(`已保存 ${words.length} 个违禁词`);
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- Directory Browser Modal ----------
+function openDirBrowser(inputId) {
+  dirTargetInputId = inputId;
+  $("dirModal").classList.add("show");
+  browseDir($(inputId).value.trim());
+}
+
+function closeDirModal() {
+  $("dirModal").classList.remove("show");
+}
+
+async function browseDir(path) {
+  try {
+    const res = await api("/api/ls?path=" + encodeURIComponent(path || ""));
+    dirCurrent = res.current;
+    dirParent = res.parent;
+    $("dirCurInput").value = dirCurrent;
+    $("dirList").innerHTML = (res.dirs || []).map(d =>
+      `<div class="dir-row" onclick="browseDir('${escapeJs(d.path)}')">📁 ${escapeHtml(d.name)}</div>`
+    ).join("") || `<div class="hint">此目录下没有子文件夹</div>`;
+  } catch (e) { toast(e.message); }
+}
+
+function confirmDirSelection() {
+  if (dirTargetInputId && dirCurrent) {
+    $(dirTargetInputId).value = dirCurrent;
+    if (dirTargetInputId === "sourceDir") scanSource();
+    if (dirTargetInputId === "bgmDir") { saveParamsDebounced(); refreshBgmList(); }
+    if (dirTargetInputId === "pOutputRoot") saveParamsDebounced();
+  }
+  closeDirModal();
+}
+
+async function openInExplorer(path) {
+  if (!path) return toast("路径为空");
+  try {
+    await api("/api/open", { method: "POST", body: JSON.stringify({ path }) });
+  } catch (e) { toast("打开失败：" + e.message); }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+function escapeJs(s) { return String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
+
+init();
+</script>
+</body>
+</html>
